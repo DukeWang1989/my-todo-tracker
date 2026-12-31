@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日常待辦與進度追蹤工具</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --warning: #d97706;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 16px 60px;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .notif-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 9px 14px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-outline:hover {
+      background: #f9fafb;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--danger);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-danger-ghost:hover {
+      background: var(--danger-bg);
+    }
+
+    /* 逾期提醒橫幅 */
+    .alert-banner {
+      display: none;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-left: 5px solid var(--danger);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      color: #991b1b;
+    }
+
+    .alert-banner.show {
+      display: block;
+    }
+
+    .alert-banner h3 {
+      font-size: 0.98rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .alert-banner ul {
+      padding-left: 18px;
+      font-size: 0.9rem;
+    }
+
+    /* KPI 卡片 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .kpi-value.success { color: var(--success); }
+    .kpi-value.danger { color: var(--danger); }
+    .kpi-value.primary { color: var(--primary); }
+
+    /* 進度條區塊 */
+    .progress-section {
+      margin-bottom: 20px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--success));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .category-bars {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 18px;
+    }
+
+    @media (max-width: 540px) {
+      .category-bars {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cat-row {
+      font-size: 0.82rem;
+    }
+
+    .cat-row-top {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .cat-track {
+      height: 6px;
+      background: #f3f4f6;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .cat-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* 新增任務表單 */
+    .add-form {
+      display: grid;
+      grid-template-columns: 1fr 110px 150px auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 680px) {
+      .add-form {
+        grid-template-columns: 1fr 1fr;
+      }
+      .add-form input[type="text"] {
+        grid-column: 1 / -1;
+      }
+      .add-form button[type="submit"] {
+        grid-column: 1 / -1;
+      }
+    }
+
+    input[type="text"],
+    input[type="date"],
+    select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .form-extra {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* 篩選頁籤 */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 20px 0 12px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: #fff;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      font-size: 0.88rem;
+      border-radius: 999px;
+    }
+
+    .tab-btn.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    /* 任務清單 */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .task-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .task-item.overdue {
+      border-left: 4px solid var(--danger);
+      background: #fffafa;
+    }
+
+    .task-item.completed {
+      opacity: 0.65;
+    }
+
+    .task-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-checkbox {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--success);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .task-title {
+      font-size: 1rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .task-item.completed .task-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #f3f4f6;
+      color: #374151;
+    }
+
+    .badge.work { background: #dbeafe; color: #1e40af; }
+    .badge.family { background: #dcfce7; color: #166534; }
+    .badge.personal { background: #f3e8ff; color: #6b21a8; }
+    .badge.other { background: #fef3c7; color: #92400e; }
+
+    .badge.overdue-tag {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .badge.today-tag {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
+    }
+
+    footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>日常待辦與進度追蹤</h1>
+        <p id="today-text">載入日期中...</p>
+      </div>
+      <div class="notif-controls">
+        <button id="btn-enable-notif" class="btn-outline" type="button">🔔 開啟瀏覽器提醒</button>
+        <button id="btn-check-overdue" class="btn-outline" type="button">立即檢查逾期</button>
+      </div>
+    </header>
+
+    <!-- 逾期提醒橫幅 -->
+    <div id="overdue-banner" class="alert-banner">
+      <h3>
+        <span>⚠️ 以下待辦事項已逾期，請優先處理！</span>
+        <button id="btn-close-banner" class="btn-danger-ghost" type="button">收起</button>
+      </h3>
+      <ul id="overdue-list"></ul>
+    </div>
+
+    <!-- KPI 統計 -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">總任務數</div>
+        <div id="kpi-total" class="kpi-value">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">已完成</div>
+        <div id="kpi-completed" class="kpi-value success">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">完成率</div>
+        <div id="kpi-rate" class="kpi-value primary">0%</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">逾期需提醒</div>
+        <div id="kpi-overdue" class="kpi-value danger">0</div>
+      </div>
+    </section>
+
+    <!-- 完成進度條 -->
+    <section class="card progress-section">
+      <div class="progress-header">
+        <span>整體完成進度</span>
+        <span id="progress-label">0 / 0 (0%)</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <div id="category-bars" class="category-bars"></div>
+    </section>
+
+    <!-- 新增任務表單 -->
+    <section class="card">
+      <form id="task-form">
+        <div class="add-form">
+          <input id="input-title" type="text" placeholder="輸入待辦事項（例如：確認報價單、繳交費用）" required />
+          <select id="input-category">
+            <option value="工作">工作</option>
+            <option value="家庭">家庭</option>
+            <option value="個人">個人</option>
+            <option value="其他">其他</option>
+          </select>
+          <input id="input-date" type="date" required />
+          <button class="btn-primary" type="submit">＋ 新增任務</button>
+        </div>
+        <div class="form-extra">
+          <label class="checkbox-label">
+            <input id="input-reminder" type="checkbox" checked />
+            <span>未在期限內完成時，每日提醒</span>
+          </label>
+          <span id="notif-status">通知狀態：尚未檢查</span>
+        </div>
+      </form>
+    </section>
+
+    <!-- 篩選頁籤 -->
+    <div class="tabs">
+      <button class="tab-btn active" data-filter="all">全部</button>
+      <button class="tab-btn" data-filter="active">進行中</button>
+      <button class="tab-btn" data-filter="overdue">逾期需提醒</button>
+      <button class="tab-btn" data-filter="completed">已完成</button>
+    </div>
+
+    <!-- 任務清單 -->
+    <section id="task-list" class="task-list"></section>
+
+    <footer>
+      資料自動儲存於此瀏覽器的 localStorage 中。如需跨裝置同步或關機提醒，建議搭配 Google Tasks 使用。
+    </footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "daily_todo_tracker_v1";
+    const LAST_NOTIF_KEY = "daily_todo_last_notif_date";
+    const CATEGORIES = ["工作", "家庭", "個人", "其他"];
+
+    const DEFAULT_TASKS = [
+      {
+        id: "t-1798700864349",
+        title: "蔚華科技行動節費移轉",
+        category: "工作",
+        dueDate: "2027-01-08",
+        completed: false,
+        dailyReminder: true
+      }
+    ];
+
+    let tasks = loadTasks();
+    let currentFilter = "all";
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        console.warn("讀取 localStorage 失敗：", e);
+      }
+      return DEFAULT_TASKS;
+    }
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    function isOverdue(task) {
+      return !task.completed && task.dueDate && task.dueDate < getTodayStr();
+    }
+
+    function isDueToday(task) {
+      return !task.completed && task.dueDate === getTodayStr();
+    }
+
+    function categoryClass(cat) {
+      const map = { "工作": "work", "家庭": "family", "個人": "personal", "其他": "other" };
+      return map[cat] || "other";
+    }
+
+    function render() {
+      const today = getTodayStr();
+      const total = tasks.length;
+      const completed = tasks.filter(t => t.completed).length;
+      const overdueTasks = tasks.filter(t => isOverdue(t));
+      const rate = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+      // KPI
+      document.getElementById("kpi-total").textContent = total;
+      document.getElementById("kpi-completed").textContent = completed;
+      document.getElementById("kpi-rate").textContent = `${rate}%`;
+      document.getElementById("kpi-overdue").textContent = overdueTasks.length;
+
+      // 進度條
+      document.getElementById("progress-label").textContent = `${completed} / ${total} (${rate}%)`;
+      document.getElementById("progress-fill").style.width = `${rate}%`;
+
+      // 各分類統計條
+      const catContainer = document.getElementById("category-bars");
+      catContainer.innerHTML = CATEGORIES.map(cat => {
+        const catTasks = tasks.filter(t => t.category === cat);
+        const catDone = catTasks.filter(t => t.completed).length;
+        const catPct = catTasks.length === 0 ? 0 : Math.round((catDone / catTasks.length) * 100);
+        return `
+          <div class="cat-row">
+            <div class="cat-row-top">
+              <span>${cat}</span>
+              <span>${catDone} / ${catTasks.length} (${catPct}%)</span>
+            </div>
+            <div class="cat-track">
+              <div class="cat-fill" style="width: ${catPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 篩選任務
+      let filtered = [...tasks];
+      if (currentFilter === "active") filtered = filtered.filter(t => !t.completed);
+      if (currentFilter === "overdue") filtered = filtered.filter(t => isOverdue(t));
+      if (currentFilter === "completed") filtered = filtered.filter(t => t.completed);
+
+      // 排序：逾期 > 未完成依日期 > 已完成
+      filtered.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+
+      const listEl = document.getElementById("task-list");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">目前沒有符合條件的待辦事項。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(task => {
+        const overdue = isOverdue(task);
+        const dueToday = isDueToday(task);
+        return `
+          <div class="task-item ${task.completed ? "completed" : ""} ${overdue ? "overdue" : ""}">
+            <div class="task-left">
+              <input
+                type="checkbox"
+                class="task-checkbox"
+                ${task.completed ? "checked" : ""}
+                onchange="toggleTask('${task.id}')"
+              />
+              <div>
+                <div class="task-title">${escapeHtml(task.title)}</div>
+                <div class="task-meta">
+                  <span class="badge ${categoryClass(task.category)}">${escapeHtml(task.category)}</span>
+                  <span>期限：${task.dueDate}</span>
+                  ${overdue ? `<span class="badge overdue-tag">已逾期</span>` : ""}
+                  ${dueToday ? `<span class="badge today-tag">今日到期</span>` : ""}
+                  ${task.dailyReminder && !task.completed ? `<span>🔔 每日提醒</span>` : ""}
+                </div>
+              </div>
+            </div>
+            <button class="btn-danger-ghost" type="button" onclick="deleteTask('${task.id}')">刪除</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function toggleTask(id) {
+      const target = tasks.find(t => t.id === id);
+      if (target) {
+        target.completed = !target.completed;
+        saveTasks();
+        render();
+        updateOverdueBanner(false);
+      }
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      render();
+      updateOverdueBanner(false);
+    }
+
+    function updateOverdueBanner(sendBrowserNotif = false) {
+      const overdueTasks = tasks.filter(t => isOverdue(t) && t.dailyReminder);
+      const banner = document.getElementById("overdue-banner");
+      const list = document.getElementById("overdue-list");
+
+      if (overdueTasks.length === 0) {
+        banner.classList.remove("show");
+        return;
+      }
+
+      list.innerHTML = overdueTasks
+        .map(t => `<li><strong>${escapeHtml(t.title)}</strong>（原定 ${t.dueDate}，${escapeHtml(t.category)}）</li>`)
+        .join("");
+      banner.classList.add("show");
+
+      if (sendBrowserNotif && "Notification" in window && Notification.permission === "granted") {
+        const titles = overdueTasks.map(t => t.title).join("、");
+        new Notification(`您有 ${overdueTasks.length} 項逾期未完成任務`, {
+          body: `請優先處理：${titles}`
+        });
+        localStorage.setItem(LAST_NOTIF_KEY, getTodayStr());
+      }
+    }
+
+    function updateNotifStatus() {
+      const statusEl = document.getElementById("notif-status");
+      const btn = document.getElementById("btn-enable-notif");
+      if (!("Notification" in window)) {
+        statusEl.textContent = "通知狀態：此瀏覽器不支援桌面通知";
+        btn.disabled = true;
+        return;
+      }
+      if (Notification.permission === "granted") {
+        statusEl.textContent = "通知狀態：已開啟每日提醒";
+        btn.textContent = "✅ 通知已開啟";
+      } else if (Notification.permission === "denied") {
+        statusEl.textContent = "通知狀態：已被封鎖（請至瀏覽器設定開啟）";
+      } else {
+        statusEl.textContent = "通知狀態：尚未授權";
+      }
+    }
+
+    // 初始化事件
+    document.getElementById("today-text").textContent = `今天日期：${getTodayStr()}`;
+    document.getElementById("input-date").value = getTodayStr();
+
+    document.getElementById("task-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const titleInput = document.getElementById("input-title");
+      const title = titleInput.value.trim();
+      if (!title) return;
+
+      const newTask = {
+        id: `t-${Date.now()}`,
+        title,
+        category: document.getElementById("input-category").value,
+        dueDate: document.getElementById("input-date").value || getTodayStr(),
+        completed: false,
+        dailyReminder: document.getElementById("input-reminder").checked
+      };
+
+      tasks.push(newTask);
+      saveTasks();
+      titleInput.value = "";
+      render();
+      updateOverdueBanner(false);
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById("btn-close-banner").addEventListener("click", () => {
+      document.getElementById("overdue-banner").classList.remove("show");
+    });
+
+    document.getElementById("btn-enable-notif").addEventListener("click", async () => {
+      if (!("Notification" in window)) return;
+      const permission = await Notification.requestPermission();
+      updateNotifStatus();
+      if (permission === "granted") {
+        updateOverdueBanner(true);
+      }
+    });
+
+    document.getElementById("btn-check-overdue").addEventListener("click", () => {
+      const overdueTasks = tasks.filter(t => isOverdue(t) && t.dailyReminder);
+      if (overdueTasks.length === 0) {
+        alert("目前沒有逾期未完成的提醒項目！");
+      } else {
+        updateOverdueBanner(true);
+      }
+    });
+
+    // 每日自動檢查一次通知
+    function dailyAutoCheck() {
+      const today = getTodayStr();
+      const lastNotif = localStorage.getItem(LAST_NOTIF_KEY);
+      if (lastNotif !== today) {
+        updateOverdueBanner(true);
+      } else {
+        updateOverdueBanner(false);
+      }
+    }
+
+    updateNotifStatus();
+    render();
+    dailyAutoCheck();
+
+    // 若頁面持續開啟，每小時檢查一次是否跨日
+    setInterval(dailyAutoCheck, 60 * 60 * 1000);
+  </script>
+</body>
+</html>
